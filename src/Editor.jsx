@@ -125,7 +125,7 @@ function CodeArea({ file, onChange, onCaret, caret }) {
   return (
     <div className="code-wrap">
       <div className="code">
-        <div className="code-scroll">
+        <div className="code-scroll" style={{ '--gw': `calc(${String(lines.length).length}ch + 16px)` }}>
           <div className="gutter">
             {lines.map((_, i) => <div key={i} className={i + 1 === caret.ln ? 'cur' : ''}>{i + 1}</div>)}
           </div>
