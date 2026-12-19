@@ -3,8 +3,8 @@ import { INITIAL_FILES, nid } from './data.js'
 
 export function useWorkspace() {
   const [files, setFiles] = useState(INITIAL_FILES)
-  const [tabs, setTabs] = useState(['f2'])
-  const [active, setActive] = useState('f2')
+  const [tabs, setTabs] = useState(['f1', 'f2'])
+  const [active, setActive] = useState('f1')
   const [dirty, setDirty] = useState({})
 
   const find = useCallback(
@@ -58,7 +58,7 @@ export function useWorkspace() {
     setFiles((cur) => {
       const next = {}
       for (const k of Object.keys(cur)) next[k] = cur[k].filter((x) => x.id !== id)
-      next[to] = [...next[to], { id: f.id, name: f.name, code: f.code }]
+      next[to] = [...next[to], { id: f.id, name: f.name, code: f.code, when: f.when }]
       return next
     })
   }
@@ -73,7 +73,7 @@ export function useWorkspace() {
     if (!f) return
     const dot = f.name.lastIndexOf('.')
     const name = dot > 0 ? f.name.slice(0, dot) + ' copy' + f.name.slice(dot) : f.name + ' copy'
-    const copy = { id: nid(), name, code: f.code }
+    const copy = { id: nid(), name, code: f.code, when: 'Edited today' }
     setFiles((cur) => ({ ...cur, [f.folder]: [...cur[f.folder], copy] }))
     openFile(copy.id)
   }
@@ -82,30 +82,39 @@ export function useWorkspace() {
     const f = find(id)
     if (!f || f.folder === 'Favourites') return
     if (files.Favourites.some((x) => x.name === f.name)) return
-    setFiles((cur) => ({ ...cur, Favourites: [...cur.Favourites, { id: nid(), name: f.name, code: f.code }] }))
+    setFiles((cur) => ({ ...cur, Favourites: [...cur.Favourites, { id: nid(), name: f.name, code: f.code, when: f.when }] }))
   }
 
-  const addFile = (folder, name, code = '') => {
+  const addFile = (folder = 'Workspace', name, code = '') => {
     const id = nid()
     setFiles((cur) => {
       let n = name
       if (!n) {
-        let i = cur[folder].length + 1
         const taken = new Set(Object.values(cur).flat().map((x) => x.name))
-        n = 'script' + i + '.luau'
+        let i = 1
+        n = 'script1.luau'
         while (taken.has(n)) n = 'script' + ++i + '.luau'
       }
-      return { ...cur, [folder]: [...cur[folder], { id, name: n, code }] }
+      return { ...cur, [folder]: [...cur[folder], { id, name: n, code, when: 'Edited today' }] }
     })
     setTabs((t) => [...t, id])
     setActive(id)
     return id
   }
 
+  const addFolder = () => {
+    setFiles((cur) => {
+      let i = 1
+      let n = 'New folder'
+      while (cur[n]) n = 'New folder ' + ++i
+      return { ...cur, [n]: [] }
+    })
+  }
+
   const total = Object.values(files).reduce((n, l) => n + l.length, 0)
 
   return {
     files, tabs, active, dirty, total,
-    find, openFile, closeTab, setActive, updateCode, save, rename, move, remove, duplicate, addToFavourites, addFile,
+    find, openFile, closeTab, setActive, updateCode, save, rename, move, remove, duplicate, addToFavourites, addFile, addFolder,
   }
 }

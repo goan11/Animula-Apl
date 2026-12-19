@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { FOLDERS, LIBS } from './data.js'
+import { FOLDER_ICON, LIBS } from './data.js'
 import { Icon } from './icons.jsx'
 
 const KW = new Set('and break do else elseif end false for function if in local nil not or repeat return then true until while continue'.split(' '))
@@ -26,9 +26,7 @@ function highlight(src) {
   return out + esc(src.slice(last))
 }
 
-function langOf(name) {
-  return name && name.endsWith('.lua') ? 'Lua' : 'Luau'
-}
+const langOf = (name) => (name && name.endsWith('.lua') ? 'Lua' : 'Luau')
 
 function computeSug(value, pos, prev) {
   const before = value.slice(0, pos)
@@ -42,29 +40,31 @@ function computeSug(value, pos, prev) {
   return { lib: m[1], items, idx, ln, col: pos - m[2].length - lineStart, start: pos - m[2].length, pos }
 }
 
+const LangTag = ({ t }) => <span className={'lang ' + (t === 'LUAU' ? 'luau' : 'lua')}>{t}</span>
+
 function Suggest({ sug }) {
   const sel = sug.items[sug.idx]
   return (
-    <div className="sugpos" style={{ top: 8 + (sug.ln + 1) * 20 + 2, left: `calc(12px + ${sug.col}ch)` }}>
-      <div className="suggest">
-        <div className="sug-main">
-          <ul>
-            {sug.items.map((it, i) => (
-              <li key={it.n} className={i === sug.idx ? 'sel' : ''}>
-                <span className="sug-ico">ƒ</span>
-                <span className="sug-name">{it.n}</span>
-                <span className={'tag ' + it.t.toLowerCase()}>{it.t}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="sug-detail">
-            <div className="sug-sig">{sug.lib}.{sel.sig}</div>
-            <div className="muted small">{sel.d}</div>
+    <div className="sugpos" style={{ top: 8 + (sug.ln + 1) * 20 + 4, left: `calc(10px + ${sug.col}ch - 6px)` }}>
+      <div className="sug-list">
+        {sug.items.map((it, i) => (
+          <div key={it.n} className={'sug-row' + (i === sug.idx ? ' on' : '')}>
+            <span className="sug-ico">ƒ</span>
+            <span className="sug-name">{it.n}</span>
+            <LangTag t={it.t} />
           </div>
+        ))}
+      </div>
+      <div className="sug-detail">
+        <div className="row between">
+          <b className="mono">{sug.lib}.{sel.n}</b>
+          <LangTag t={sel.t} />
         </div>
+        <div className="sug-sig mono">{sel.sig}{sel.ret ? <><br />-&gt; {sel.ret}</> : null}</div>
+        <div className="muted small">{sel.d}</div>
         <div className="sug-legend">
-          <span><b className="tag lua">LUA</b> Lua and Luau</span>
-          <span><b className="tag luau">LUAU</b> Luau only</span>
+          <div><LangTag t="LUA" /><span>Lua and Luau</span></div>
+          <div><LangTag t="LUAU" /><span>Luau only</span></div>
         </div>
       </div>
     </div>
@@ -89,13 +89,13 @@ function CodeArea({ file, onChange, onCaret, caret }) {
   const accept = (item) => {
     const v = file.code
     const next = v.slice(0, sug.start) + item.n + v.slice(sug.pos)
-    const caretPos = sug.start + item.n.length
+    const p = sug.start + item.n.length
     onChange(next)
     setSug(null)
     requestAnimationFrame(() => {
       if (ta.current) {
         ta.current.focus()
-        ta.current.setSelectionRange(caretPos, caretPos)
+        ta.current.setSelectionRange(p, p)
         readCaret(ta.current)
       }
     })
@@ -123,44 +123,48 @@ function CodeArea({ file, onChange, onCaret, caret }) {
   }
 
   return (
-    <div className="code">
-      <div className="code-scroll">
-        <div className="gutter">
-          {lines.map((_, i) => (
-            <div key={i} className={i + 1 === caret.ln ? 'cur' : ''}>{i + 1}</div>
-          ))}
-        </div>
-        <div className="code-body" style={{ height: lines.length * 20 + 16, width: `calc(${maxLen}ch + 60px)` }}>
-          <div className="line-hl" style={{ top: 8 + (caret.ln - 1) * 20 }} />
-          <pre className="hl" dangerouslySetInnerHTML={{ __html: html }} />
-          <textarea
-            ref={ta}
-            value={file.code}
-            spellCheck={false}
-            wrap="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            onChange={(e) => { onChange(e.target.value); sync(e) }}
-            onKeyDown={onKeyDown}
-            onKeyUp={(e) => { if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key) || !sug) readCaret(e.target) }}
-            onClick={sync}
-            onBlur={() => setSug(null)}
-          />
-          {sug && <Suggest sug={sug} />}
+    <div className="code-wrap">
+      <div className="code">
+        <div className="code-scroll">
+          <div className="gutter">
+            {lines.map((_, i) => <div key={i} className={i + 1 === caret.ln ? 'cur' : ''}>{i + 1}</div>)}
+          </div>
+          <div className="code-body" style={{ height: lines.length * 20 + 16, width: `calc(${maxLen}ch + 60px)` }}>
+            <div className="line-hl" style={{ top: 8 + (caret.ln - 1) * 20 }} />
+            <pre className="hl" dangerouslySetInnerHTML={{ __html: html }} />
+            <textarea
+              ref={ta}
+              value={file.code}
+              spellCheck={false}
+              wrap="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              onChange={(e) => { onChange(e.target.value); sync(e) }}
+              onKeyDown={onKeyDown}
+              onKeyUp={(e) => { if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key) || !sug) readCaret(e.target) }}
+              onClick={sync}
+              onBlur={() => setSug(null)}
+            />
+            {sug && <Suggest sug={sug} />}
+          </div>
         </div>
       </div>
+      <div className="caret-info">Ln {caret.ln}, Col {caret.col} · {langOf(file.name)}</div>
     </div>
   )
 }
 
-export default function Editor({ ws, client, log, pushLog, clearLog }) {
+export default function Editor({ ws, client, log, pushLog, clearLog, term }) {
   const { files, tabs, active, dirty } = ws
-  const [collapsed, setCollapsed] = useState({})
+  const folders = Object.keys(files)
+  const [collapsed, setCollapsed] = useState({ Scripts: true, 'Auto-Execute': true })
   const [selId, setSelId] = useState(null)
-  const [renId, setRenId] = useState(null)
+  const [ren, setRen] = useState(null) // { id, where }
   const [renVal, setRenVal] = useState('')
   const [menu, setMenu] = useState(null)
   const [over, setOver] = useState(null)
+  const [dragging, setDragging] = useState(null)
+  const [q, setQ] = useState('')
   const [caret, setCaret] = useState({ ln: 1, col: 1 })
   const fileInput = useRef(null)
 
@@ -172,28 +176,27 @@ export default function Editor({ ws, client, log, pushLog, clearLog }) {
     return () => window.removeEventListener('click', close)
   }, [])
 
-  const startRename = (id) => {
+  const startRename = (id, where) => {
     const f = ws.find(id)
     if (!f) return
-    setRenId(id)
+    setRen({ id, where })
     setRenVal(f.name)
   }
   const commitRename = () => {
-    if (renId) ws.rename(renId, renVal)
-    setRenId(null)
+    if (ren) ws.rename(ren.id, renVal)
+    setRen(null)
   }
-
-  const RenameInput = () => (
+  const renameInput = (cls) => (
     <input
-      className="ren"
+      className={'ren ' + (cls || '')}
       autoFocus
       value={renVal}
-      onFocus={(e) => e.target.select()}
+      onFocus={(e) => { const d = e.target.value.lastIndexOf('.'); e.target.setSelectionRange(0, d > 0 ? d : e.target.value.length) }}
       onChange={(e) => setRenVal(e.target.value)}
       onBlur={commitRename}
       onKeyDown={(e) => {
         if (e.key === 'Enter') commitRename()
-        if (e.key === 'Escape') setRenId(null)
+        if (e.key === 'Escape') setRen(null)
       }}
       onClick={(e) => e.stopPropagation()}
     />
@@ -206,6 +209,7 @@ export default function Editor({ ws, client, log, pushLog, clearLog }) {
     const re = /print\(\s*(["'])(.*?)\1\s*\)/g
     let m
     while ((m = re.exec(cur.code))) pushLog('> ' + m[2])
+    term.setOpen(true)
   }
 
   const onOpen = (e) => {
@@ -219,38 +223,58 @@ export default function Editor({ ws, client, log, pushLog, clearLog }) {
 
   const attached = client.state === 'attached'
   const waiting = client.state === 'waiting'
+  const filter = (l) => l.filter((f) => f.name.toLowerCase().includes(q.toLowerCase()))
 
   return (
     <div className="editor">
       <aside className="explorer">
-        <div className="panel-title">EXPLORER</div>
-        {FOLDERS.map((folder) => (
-          <div key={folder} className={'folder' + (over === folder ? ' over' : '')}
-            onDragOver={(e) => { e.preventDefault(); setOver(folder) }}
-            onDragLeave={() => setOver(null)}
-            onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (id) ws.move(id, folder) }}>
-            <div className="folder-head" onClick={() => setCollapsed({ ...collapsed, [folder]: !collapsed[folder] })}>
-              <Icon name={collapsed[folder] ? 'chevR' : 'chevD'} size={14} />
-              <Icon name={folder === 'Favourites' ? 'star' : 'folder'} size={15} color="var(--soft)" />
-              <span className="fname">{folder}</span>
-              <button className="plus" title={'New file in ' + folder} onClick={(e) => { e.stopPropagation(); ws.addFile(folder) }}>
-                <Icon name="plus" size={12} stroke={1.8} color="#FFFFFF" />
-              </button>
-            </div>
-            {!collapsed[folder] && files[folder].map((f) => (
-              <div key={f.id} tabIndex={0}
-                className={'file' + (active === f.id ? ' active' : '') + (selId === f.id ? ' sel' : '')}
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData('text/plain', f.id)}
-                onClick={() => { setSelId(f.id); ws.openFile(f.id) }}
-                onKeyDown={(e) => { if (e.key === 'F2') startRename(f.id); if (e.key === 'Delete') ws.remove(f.id) }}
-                onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setSelId(f.id); setMenu({ x: e.clientX, y: e.clientY, id: f.id, folder }) }}>
-                <Icon name="file" size={14} color="var(--muted)" />
-                {renId === f.id ? RenameInput() : <span className="fname">{f.name}</span>}
+        <div className="ex-head">
+          <span>EXPLORER</span>
+          <span className="ex-tools">
+            <button title="New file" onClick={() => ws.addFile('Workspace')}><Icon name="filePlus" size={16} /></button>
+            <button title="New folder" onClick={ws.addFolder}><Icon name="folderPlus" size={16} /></button>
+            <button title="Collapse all" onClick={() => setCollapsed(Object.fromEntries(folders.map((f) => [f, true])))}><Icon name="collapse" size={16} /></button>
+          </span>
+        </div>
+        <div className="ex-search"><Icon name="search" size={15} /><input placeholder="Search files" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="ex-tree">
+          {folders.map((folder) => {
+            const list = filter(files[folder])
+            const isOver = over === folder && dragging
+            const open = !collapsed[folder] || (q && list.length)
+            return (
+              <div key={folder} className={'folder' + (isOver ? ' over' : '')}
+                onDragOver={(e) => { e.preventDefault(); setOver(folder) }}
+                onDragLeave={() => setOver(null)}
+                onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (id) ws.move(id, folder); setDragging(null) }}>
+                <div className="folder-head" onClick={() => setCollapsed({ ...collapsed, [folder]: !collapsed[folder] })}>
+                  <Icon name={open ? 'chevD' : 'chevR'} size={14} />
+                  <Icon name={FOLDER_ICON[folder] || 'folder'} size={17} color={folder === 'Favourites' ? 'var(--warn)' : 'var(--muted)'} fill={folder === 'Favourites' ? 'var(--warn)' : 'none'} />
+                  <span className="fname">{folder}</span>
+                  <button className="plus" title={'New file in ' + folder} onClick={(e) => { e.stopPropagation(); ws.addFile(folder) }}>
+                    <Icon name="plus" size={14} stroke={2.2} color="#FFFFFF" />
+                  </button>
+                </div>
+                {open && folder === 'Favourites' && !list.length && (
+                  <div className="folder-hint">{isOver ? 'Drop to move to Favourites' : 'Drag files here to pin them.'}</div>
+                )}
+                {open && list.map((f) => (
+                  <div key={f.id} tabIndex={0}
+                    className={'file' + (active === f.id ? ' active' : '') + (dragging === f.id ? ' ghost' : '') + (menu && menu.id === f.id ? ' ctx' : '')}
+                    draggable
+                    onDragStart={(e) => { e.dataTransfer.setData('text/plain', f.id); setDragging(f.id) }}
+                    onDragEnd={() => { setDragging(null); setOver(null) }}
+                    onClick={() => { setSelId(f.id); ws.openFile(f.id) }}
+                    onKeyDown={(e) => { if (e.key === 'F2') startRename(f.id, 'ex'); if (e.key === 'Delete') ws.remove(f.id) }}
+                    onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setSelId(f.id); setMenu({ x: e.clientX, y: e.clientY, id: f.id, folder }) }}>
+                    <Icon name="file" size={15} color={active === f.id ? 'var(--accent)' : 'var(--muted)'} />
+                    {ren && ren.id === f.id && ren.where === 'ex' ? renameInput() : <span className="fname">{f.name}</span>}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        ))}
+            )
+          })}
+        </div>
       </aside>
 
       <section className="edmain">
@@ -260,70 +284,74 @@ export default function Editor({ ws, client, log, pushLog, clearLog }) {
             if (!f) return null
             return (
               <div key={id} className={'tab' + (id === active ? ' active' : '')} onClick={() => ws.setActive(id)}
-                onDoubleClick={() => startRename(id)}>
-                {renId === id ? RenameInput() : <span>{f.name}</span>}
+                onDoubleClick={() => startRename(id, 'tab')}>
+                <Icon name="file" size={15} color={id === active ? 'var(--accent)' : 'var(--muted)'} />
+                {ren && ren.id === id && ren.where === 'tab' ? renameInput('in-tab') : <span>{f.name}</span>}
                 {dirty[id] && <i className="dot" />}
-                <button className="x" onClick={(e) => { e.stopPropagation(); ws.closeTab(id) }}><Icon name="x" size={12} /></button>
+                <button className="x" onClick={(e) => { e.stopPropagation(); ws.closeTab(id) }}><Icon name="x" size={14} stroke={2.2} /></button>
               </div>
             )
           })}
+          <button className="tab-add" title="New file" onClick={() => ws.addFile('Workspace')}><Icon name="plus" size={16} /></button>
         </div>
 
         <div className="toolbar">
-          <button className={'btn attach' + (attached ? ' done' : '')} disabled={waiting || attached} onClick={client.attach}>
-            {waiting ? <><span className="spin" />Attaching…</> : attached ? <><Icon name="check" size={14} />Attached</> : <><Icon name="link" size={14} />Attach</>}
+          <button className={'btn attach' + (attached ? ' done' : waiting ? ' wait' : '')} disabled={waiting || attached} onClick={client.attach}>
+            {waiting ? <><span className="spin" />Attaching...</> : attached ? <><Icon name="check" size={16} stroke={2.4} />Attached</> : <><Icon name="paperclip" size={16} />Attach</>}
           </button>
           <div className="seg">
-            <button disabled={!attached || !cur} onClick={execute}><Icon name="play" size={13} />Execute</button>
-            <button disabled={!cur} onClick={() => cur && ws.updateCode(cur.id, '')}>Clear</button>
-            <button onClick={() => fileInput.current && fileInput.current.click()}><Icon name="folderOpen" size={14} />Open</button>
-            <button disabled={!cur} onClick={() => { if (cur) { ws.save(cur.id); pushLog(`Saved ${cur.name}`) } }}><Icon name="save" size={14} />Save</button>
+            <button className={attached && cur ? 'exec' : ''} disabled={!attached || !cur} onClick={execute}><Icon name="play" size={14} />Execute</button>
+            <button disabled={!cur} onClick={() => cur && ws.updateCode(cur.id, '')}><Icon name="trash" size={15} />Clear</button>
+            <button onClick={() => fileInput.current && fileInput.current.click()}><Icon name="external" size={15} />Open</button>
+            <button disabled={!cur} onClick={() => { if (cur) { ws.save(cur.id); pushLog(`Saved ${cur.name}`) } }}><Icon name="save" size={15} />Save</button>
           </div>
           <input ref={fileInput} type="file" accept=".lua,.luau,.txt" hidden onChange={onOpen} />
           <div className="spacer" />
-          {attached && <div className="chip"><i className="dot ok" />{client.info.name} · PID {client.info.pid}</div>}
-          <button className="btn danger" disabled={!attached && !waiting} onClick={client.detach}>Close Client</button>
+          <button className="btn closec" onClick={client.detach}><Icon name="x" size={15} stroke={2.4} />Close Client</button>
         </div>
 
         {cur ? (
           <CodeArea key={cur.id} file={cur} caret={caret} onCaret={setCaret} onChange={(v) => ws.updateCode(cur.id, v)} />
         ) : (
-          <div className="code empty muted">No file open. Pick one in the explorer or press + on a folder.</div>
+          <div className="code-wrap empty muted">No file open. Pick one in the explorer or press + on a folder.</div>
         )}
 
-        <div className="output">
-          <div className="out-head">
-            <span>OUTPUT</span>
-            <button className="link small" onClick={clearLog}>Clear</button>
+        {term.open && (
+          <div className="terminal">
+            <div className="term-head">
+              <span>TERMINAL</span>
+              <span className="row gap8">
+                <button className="link small" onClick={clearLog}>Clear</button>
+                <button className="link small" onClick={() => term.setOpen(false)}><Icon name="chevD" size={14} /></button>
+              </span>
+            </div>
+            <div className="term-body">
+              {log.length === 0 && <div className="dim">{attached ? 'Ready. Press Execute to run the current script.' : 'Attach a client to enable Execute.'}</div>}
+              {log.map((l, i) => <div key={i} className={l.kind}>{l.text}</div>)}
+            </div>
           </div>
-          <div className="out-body">
-            {log.length === 0 && <div className="dim">{attached ? 'Ready. Press Execute to run the current script.' : 'Attach a client to enable Execute.'}</div>}
-            {log.map((l, i) => <div key={i} className={l.kind}>{l.text}</div>)}
-          </div>
-        </div>
-
-        <div className="status">
-          <span>Ln {caret.ln}, Col {caret.col} · {langOf(cur && cur.name)}</span>
-          <span className="spacer" />
-          <span>{cur ? (dirty[cur.id] ? 'Unsaved changes' : 'Saved') : ''}</span>
-        </div>
+        )}
       </section>
 
       {menu && (
-        <div className="menu" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
-          <button onClick={() => { startRename(menu.id); setMenu(null) }}><span>Rename</span><kbd>F2</kbd></button>
+        <div className="menu" style={{ left: Math.min(menu.x, window.innerWidth - 440), top: Math.min(menu.y, window.innerHeight - 240) }} onClick={(e) => e.stopPropagation()}>
+          <button onClick={() => { startRename(menu.id, 'ex'); setMenu(null) }}><Icon name="pencil" size={15} /><span>Rename</span><kbd>F2</kbd></button>
           <div className="has-sub">
-            <button><span>Move to</span><Icon name="chevR" size={12} /></button>
+            <button className="hot"><Icon name="move" size={15} /><span>Move to</span><Icon name="chevR" size={11} /></button>
             <div className="submenu">
-              {FOLDERS.filter((x) => x !== menu.folder).map((x) => (
-                <button key={x} onClick={() => { ws.move(menu.id, x); setMenu(null) }}>{x}</button>
+              {folders.map((x) => (
+                <button key={x} disabled={x === menu.folder} onClick={() => { ws.move(menu.id, x); setMenu(null) }}>
+                  <Icon name={FOLDER_ICON[x] || 'folder'} size={15} color={x === 'Favourites' ? 'var(--warn)' : 'currentColor'} fill={x === 'Favourites' ? 'var(--warn)' : 'none'} />
+                  <span>{x}</span>
+                  {x === menu.folder && <Icon name="check" size={14} />}
+                </button>
               ))}
             </div>
           </div>
-          <button onClick={() => { ws.addToFavourites(menu.id); setMenu(null) }}><span>Add to Favourites</span></button>
-          <button onClick={() => { ws.duplicate(menu.id); setMenu(null) }}><span>Duplicate</span></button>
+          <button onClick={() => { ws.addToFavourites(menu.id); setMenu(null) }}><Icon name="star" size={15} /><span>Add to Favourites</span></button>
+          <button onClick={() => { ws.duplicate(menu.id); setMenu(null) }}><Icon name="copy" size={15} /><span>Duplicate</span></button>
           <div className="sep" />
-          <button className="red" onClick={() => { ws.remove(menu.id); setMenu(null) }}><span>Delete</span><kbd>Del</kbd></button>
+          <button className="red" onClick={() => { ws.remove(menu.id); setMenu(null) }}><Icon name="trash" size={15} /><span>Delete</span><kbd>Del</kbd></button>
         </div>
       )}
     </div>

@@ -1,110 +1,138 @@
 import React, { useEffect, useState } from 'react'
+import { Icon, Logo } from './icons.jsx'
 
-export function Logo({ size = 64 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="60" rx="16" fill="var(--raised)" stroke="var(--accent)" strokeWidth="2" />
-      <path d="M20 46L32 16l12 30M24.5 37h15" fill="none" stroke="var(--soft)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-export function Splash({ onDone }) {
-  const [pct, setPct] = useState(0)
-  useEffect(() => {
-    const t = setInterval(() => setPct((p) => Math.min(100, p + 5)), 70)
-    return () => clearInterval(t)
-  }, [])
-  useEffect(() => {
-    if (pct >= 100) {
-      const t = setTimeout(onDone, 350)
-      return () => clearTimeout(t)
-    }
-  }, [pct, onDone])
-  return (
-    <div className="gate">
-      <div className="splash">
-        <Logo size={84} />
-        <div className="brand">ANIMULA</div>
-        <div className="muted">Lua / Luau scripting workspace</div>
-        <div className="bar"><i style={{ width: pct + '%' }} /></div>
-        <div className="dim small">{pct < 100 ? 'Checking for updates…' : 'Up to date'}</div>
-      </div>
-    </div>
-  )
-}
-
-function Toggle({ on, onChange }) {
+export function Toggle({ on, onChange }) {
   return (
     <button type="button" className={'toggle' + (on ? ' on' : '')} onClick={() => onChange(!on)} aria-pressed={on}>
       <i />
     </button>
   )
 }
-export { Toggle }
 
-export function CreateAccount({ onCreate, onHaveAccount, hasAccount }) {
-  const [f, setF] = useState({ name: 'Kiyo', email: 'kiyo@mail.com', pass: '', pass2: '' })
-  const [stay, setStay] = useState(true)
+function Steps({ items, at }) {
+  return (
+    <div className="steps">
+      {items.map((t, i) => (
+        <div key={t} className={'step' + (i < at ? ' done' : i === at ? ' cur' : '')}>
+          <span className="stepdot">{i < at ? <Icon name="check" size={11} stroke={3} color="#06101F" /> : i === at ? <i /> : null}</span>
+          <span>{t}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+export { Steps }
+
+export function Splash({ onDone }) {
+  const [pct, setPct] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setPct((p) => Math.min(100, p + 4)), 80)
+    return () => clearInterval(t)
+  }, [])
+  useEffect(() => {
+    if (pct >= 100) {
+      const t = setTimeout(onDone, 300)
+      return () => clearTimeout(t)
+    }
+  }, [pct, onDone])
+  const at = pct < 34 ? 0 : pct < 70 ? 1 : 2
+  return (
+    <div className="gate splash">
+      <div className="splash-mid">
+        <Logo size={60} />
+        <div className="brand">ANIMULA</div>
+        <div className="muted small">Checking for updates...</div>
+        <div className="bar"><i style={{ width: Math.max(8, pct) + '%' }} /></div>
+        <Steps items={['Update check', 'Finding your account', 'Opening workspace']} at={at} />
+        <div className="dim small foot">Signed-in accounts are remembered on this device.</div>
+      </div>
+      <div className="ver dim small">v0.1.0</div>
+    </div>
+  )
+}
+
+function PassField({ label, value, onChange, hint, autoFocus }) {
+  const [show, setShow] = useState(false)
+  return (
+    <label className="fld">
+      <span>{label}</span>
+      <div className="inp">
+        <input type={show ? 'text' : 'password'} value={value} onChange={onChange} autoFocus={autoFocus} />
+        <button type="button" className="eye" onClick={() => setShow(!show)} aria-label="Show password">
+          <Icon name={show ? 'eyeOff' : 'eye'} size={16} />
+        </button>
+      </div>
+      {hint && <small className="dim">{hint}</small>}
+    </label>
+  )
+}
+
+export function CreateAccount({ onCreate, onLogin, canLogin }) {
+  const [f, setF] = useState({ name: '', email: '', pass: '', pass2: '' })
   const [err, setErr] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const submit = (e) => {
     e.preventDefault()
     if (!f.name.trim()) return setErr('Enter a username.')
     if (!/^\S+@\S+\.\S+$/.test(f.email)) return setErr('Enter a valid email.')
-    if (f.pass.length < 6) return setErr('Password needs at least 6 characters.')
+    if (f.pass.length < 8) return setErr('Password needs at least 8 characters.')
     if (f.pass !== f.pass2) return setErr('Passwords do not match.')
-    onCreate({ name: f.name.trim(), email: f.email.trim(), pass: f.pass }, stay)
+    onCreate({ name: f.name.trim(), email: f.email.trim(), pass: f.pass }, true)
   }
   return (
     <div className="gate">
       <form className="gate-card" onSubmit={submit}>
-        <Logo size={48} />
-        <h1>Create your account</h1>
-        <p className="muted">One ANIMULA account for this PC. It stays on this device.</p>
-        <label>Username<input value={f.name} onChange={set('name')} /></label>
-        <label>Email<input value={f.email} onChange={set('email')} /></label>
-        <label>Password<input type="password" value={f.pass} onChange={set('pass')} /></label>
-        <label>Confirm password<input type="password" value={f.pass2} onChange={set('pass2')} /></label>
-        <div className="row between">
-          <span>Stay signed in</span>
-          <Toggle on={stay} onChange={setStay} />
+        <div className="gc-head">
+          <Logo size={36} />
+          <h1>Create your account</h1>
+          <p className="muted small">You need an account to use ANIMULA.</p>
         </div>
+        <label className="fld"><span>Username</span><div className="inp"><input autoFocus placeholder="username" value={f.name} onChange={set('name')} /></div></label>
+        <label className="fld"><span>Email</span><div className="inp"><input placeholder="name@email.com" value={f.email} onChange={set('email')} /></div></label>
+        <PassField label="Password" value={f.pass} onChange={set('pass')} hint="At least 8 characters." />
+        <PassField label="Confirm password" value={f.pass2} onChange={set('pass2')} />
         {err && <div className="err small">{err}</div>}
-        <button className="btn primary wide" type="submit">Create account</button>
-        {hasAccount && (
-          <button type="button" className="link" onClick={onHaveAccount}>I already have an account</button>
-        )}
+        <button className="btn primary full tall" type="submit">Create account</button>
+        <div className="muted small center">
+          Already have an account?{' '}
+          <button type="button" className="link" disabled={!canLogin} onClick={onLogin}>Log in</button>
+        </div>
       </form>
     </div>
   )
 }
 
-export function Login({ account, onLogin }) {
-  const [id, setId] = useState(account.email)
+export function Login({ account, onLogin, onCreate }) {
+  const [id, setId] = useState('')
   const [pass, setPass] = useState('')
   const [stay, setStay] = useState(true)
   const [err, setErr] = useState('')
   const submit = (e) => {
     e.preventDefault()
-    const okId = id.trim().toLowerCase() === account.email.toLowerCase() || id.trim().toLowerCase() === account.name.toLowerCase()
-    if (!okId || pass !== account.pass) return setErr('Wrong email or password.')
+    const k = id.trim().toLowerCase()
+    const okId = k === account.email.toLowerCase() || k === account.name.toLowerCase()
+    if (!okId || pass !== account.pass) return setErr('Wrong username or password.')
     onLogin(stay)
   }
   return (
     <div className="gate">
       <form className="gate-card" onSubmit={submit}>
-        <Logo size={48} />
-        <h1>Welcome back, {account.name}</h1>
-        <p className="muted">Sign in to open your workspace.</p>
-        <label>Email or username<input value={id} onChange={(e) => setId(e.target.value)} /></label>
-        <label>Password<input type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} /></label>
-        <div className="row between">
-          <span>Stay signed in</span>
-          <Toggle on={stay} onChange={setStay} />
+        <div className="gc-head">
+          <Logo size={36} />
+          <h1>Welcome back</h1>
+          <p className="muted small">Log in to continue.</p>
+        </div>
+        <label className="fld"><span>Email or username</span><div className="inp"><input autoFocus placeholder="username" value={id} onChange={(e) => setId(e.target.value)} /></div></label>
+        <PassField label="Password" value={pass} onChange={(e) => setPass(e.target.value)} />
+        <div className="row between stayrow">
+          <span className="row gap8"><Toggle on={stay} onChange={setStay} /><span className="small">Stay signed in</span></span>
+          <button type="button" className="link small" onClick={() => setErr('Password reset is not available yet.')}>Forgot password?</button>
         </div>
         {err && <div className="err small">{err}</div>}
-        <button className="btn primary wide" type="submit">Log in</button>
+        <button className="btn primary full tall" type="submit">Log in</button>
+        <div className="muted small center">
+          New here? <button type="button" className="link" onClick={onCreate}>Create account</button>
+        </div>
       </form>
     </div>
   )
